@@ -157,3 +157,28 @@ The `block-forbidden-command` hook enforces the push, force-push and `--no-verif
 Only when truly blocked: missing access or a secret, or a requirement that conflicts
 with CLAUDE.md or another approved decision. Everything else is decided and explained
 in the pull request.
+
+## 11. Lessons from E1-E4
+
+Written after the first four epics; each line is something that cost a manual step or
+slipped past a sub-PR review.
+
+- **Pull requests need a signed-in browser.** No Chrome connected to Claude was signed in to
+  GitHub, so no pull request pages were opened and every merge went through git. Before the
+  next epic, sign in to GitHub in the Chrome that Claude in Chrome controls (or install `gh`
+  and run `gh auth login`), so sub-PRs get real review pages again.
+- **`main` is pushed by the user.** Claude Code's auto mode refuses `git push origin main`
+  from Claude, which matches rule 9. Claude merges the epic locally when asked, runs the
+  suite, and hands over: "main is ahead by N commits, push it".
+- **Test edge values in the sub-PR, not in the epic review.** The E2 review found a 500 on
+  `due_before=9999-12-31`. Each sub-PR that takes input now tests the extremes: the smallest
+  and largest dates, empty and whitespace-only strings, the maximum length plus one.
+- **Check access before validating input:** 404, then 403, then 422 (E4). A caller who cannot
+  see a resource should not learn how its parameters are checked.
+- **SQLite is not PostgreSQL.** Three differences showed up: foreign keys are off unless turned
+  on (the test engine turns them on since E4; the app's own engine does not), `lower()` only
+  folds ASCII, and timestamps come back without a time zone. Docker is installed on this
+  machine: for by-hand checks of anything that depends on the database, start the
+  `docker-compose.yml` PostgreSQL instead of a SQLite file.
+- **The plan must say what the code does.** The E3 plan said `ILIKE` while the code used
+  `lower() LIKE`; the reviewer compares every decision in the plan with the code.

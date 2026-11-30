@@ -16,14 +16,14 @@ Key fixtures here:
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.dependencies import get_db
-from app.core.security import create_access_token
+from app.core.security import create_access_token, hash_password
 from app.db.session import Base
 from app.main import app
 from app.models.user import User
-from app.core.security import hash_password
 
 # ---------------------------------------------------------------------------
 # Test database — SQLite in memory (no external Postgres needed for tests)
@@ -34,6 +34,15 @@ test_engine = create_async_engine(
     TEST_DATABASE_URL,
     connect_args={"check_same_thread": False},  # Required for SQLite
 )
+
+
+@event.listens_for(test_engine.sync_engine, "connect")
+def _enable_sqlite_foreign_keys(dbapi_connection, _record) -> None:
+    """SQLite ignores ON DELETE CASCADE / SET NULL unless foreign keys are turned on.
+    Turn them on so the tests behave like PostgreSQL."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
 
 TestingSessionLocal = async_sessionmaker(
     bind=test_engine,

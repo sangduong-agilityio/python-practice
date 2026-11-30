@@ -87,3 +87,13 @@ async def test_other_users_project_is_403(
 async def test_no_token_is_401(client: AsyncClient, board) -> None:
     r = await client.get(board["url"], params={"q": "login"})
     assert r.status_code == 401
+
+
+# ---------------------------------------------------------------- follow-ups (epic E4)
+
+
+async def test_length_limit_counts_after_trimming(client, board) -> None:
+    padded = "   " + "x" * 100 + "   "  # 106 characters, 100 after trimming
+    r = await client.get(board["url"], params={"q": padded}, headers=board["headers"])
+    assert r.status_code == 200
+    assert r.json() == []

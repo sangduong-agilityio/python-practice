@@ -98,25 +98,32 @@ class TaskCommentService:
     async def update(
         self, comment_id: int, data: TaskCommentUpdate, current_user: User
     ) -> TaskCommentResponse:
-        """Edit a comment's content (author only)."""
+        """Edit a comment's content (its author, while they can still see the task)."""
         comment = await self._get_comment_or_404(comment_id)
         if comment.author_id != current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only the author can edit this comment",
             )
+        task = await self._get_task_or_404(comment.task_id)
+        await self._check_comment_access(task, current_user)
         comment = await self.comment_repo.update_content(comment, data.content)
         return TaskCommentResponse.model_validate(comment)
 
     async def delete(self, comment_id: int, current_user: User) -> None:
-        """Soft-delete a comment (its author or the owner of the task's project)."""
+        """
+        Soft-delete a comment: the owner of the task's project, or its author while
+        they can still see the task.
+        """
         comment = await self._get_comment_or_404(comment_id)
-        if comment.author_id != current_user.id:
-            task = await self._get_task_or_404(comment.task_id)
-            project = await self.project_repo.get_by_id(task.project_id)
-            if project is None or project.owner_id != current_user.id:
+        task = await self._get_task_or_404(comment.task_id)
+        project = await self.project_repo.get_by_id(task.project_id)
+        is_owner = project is not None and project.owner_id == current_user.id
+        if not is_owner:
+            if comment.author_id != current_user.id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Only the author or the project owner can delete this comment",
                 )
+            await self._check_comment_access(task, current_user)
         await self.comment_repo.soft_delete(comment)

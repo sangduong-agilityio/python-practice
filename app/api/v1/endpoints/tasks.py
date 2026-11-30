@@ -71,8 +71,10 @@ async def list_tasks(
     ),
     q: str | None = Query(
         default=None,
-        max_length=100,
-        description="Text to find in the title or description (case-insensitive).",
+        description=(
+            "Text to find in the title or description (case-insensitive), "
+            "at most 100 characters after trimming."
+        ),
     ),
 ) -> list[TaskOut]:
     """
@@ -87,9 +89,20 @@ async def list_tasks(
     - **q**: text found in the title or description, case-insensitive; `%` and `_`
       match themselves. Surrounding spaces are ignored; an empty search shows everything.
     """
+    service = TaskService(db)
+    # Who may see the project is checked before the filters: 404, then 403, then 422.
+    await service.ensure_can_list(project_id, current_user)
+
+    search = (q or "").strip() or None
+    if search and len(search) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="q must be at most 100 characters (spaces around it are not counted)",
+        )
+
     if due_after and due_before and due_after > due_before:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"due_after ({due_after}) is later than due_before ({due_before})",
         )
 
@@ -100,7 +113,7 @@ async def list_tasks(
             parsed_status = TaskStatus(normalized_status)
         except ValueError:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid status '{status_filter}'. Allowed values: {[s.value for s in TaskStatus]}",
             )
 
@@ -111,11 +124,10 @@ async def list_tasks(
             parsed_priority = TaskPriority(normalized_priority)
         except ValueError:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid priority '{priority_filter}'. Allowed values: {[p.value for p in TaskPriority]}",
             )
 
-    service = TaskService(db)
     return await service.list_for_project(  # type: ignore[return-value]
         project_id,
         current_user,
@@ -126,7 +138,7 @@ async def list_tasks(
         overdue=overdue,
         due_after=due_after,
         due_before=due_before,
-        q=(q or "").strip() or None,
+        q=search,
     )
 
 
