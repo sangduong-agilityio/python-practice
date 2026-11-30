@@ -140,3 +140,31 @@ async def test_last_representable_day_is_accepted(client, board) -> None:
     # due_before=9999-12-31 used to crash with OverflowError (500) when adding a day.
     assert len(await titles(client, board, "due_before=9999-12-31")) == 4
     assert await titles(client, board, "due_after=9999-12-31") == set()
+
+
+# ---------------------------------------------------------------- follow-ups (epic E4)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "due_after=2020-03-16&due_before=2020-03-15",
+        "status=not-a-status",
+        "priority=urgent",
+    ],
+)
+async def test_non_owner_gets_403_even_with_invalid_filters(
+    client: AsyncClient, board, db_session: AsyncSession, query: str
+) -> None:
+    _, other_headers = await make_user(db_session, "filter_outsider")
+    r = await client.get(f"{board['url']}?{query}", headers=other_headers)
+    assert r.status_code == 403
+
+
+async def test_missing_project_is_404_even_with_invalid_filters(
+    client: AsyncClient, auth_headers: dict
+) -> None:
+    r = await client.get(
+        "/api/v1/projects/999999/tasks?status=not-a-status", headers=auth_headers
+    )
+    assert r.status_code == 404

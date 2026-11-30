@@ -87,6 +87,10 @@ async def list_tasks(
     - **q**: text found in the title or description, case-insensitive; `%` and `_`
       match themselves. Surrounding spaces are ignored; an empty search shows everything.
     """
+    service = TaskService(db)
+    # Who may see the project is checked before the filters: 404, then 403, then 422.
+    await service.ensure_can_list(project_id, current_user)
+
     if due_after and due_before and due_after > due_before:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -115,7 +119,6 @@ async def list_tasks(
                 detail=f"Invalid priority '{priority_filter}'. Allowed values: {[p.value for p in TaskPriority]}",
             )
 
-    service = TaskService(db)
     return await service.list_for_project(  # type: ignore[return-value]
         project_id,
         current_user,
