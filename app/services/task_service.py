@@ -80,6 +80,15 @@ class TaskService:
             due_date=data.due_date,
         )
 
+    async def ensure_can_list(self, project_id: int, current_user: User) -> None:
+        """404 if the project does not exist, 403 if it is not the caller's.
+
+        The list endpoint calls this before validating its filters, so a caller who
+        cannot see the project never learns how its filters are checked.
+        """
+        project = await self._get_project_or_404(project_id)
+        self._check_project_access(project, current_user)
+
     async def list_for_project(
         self,
         project_id: int,
