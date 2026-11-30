@@ -93,7 +93,7 @@ async def list_tasks(
 
     if due_after and due_before and due_after > due_before:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"due_after ({due_after}) is later than due_before ({due_before})",
         )
 
@@ -104,7 +104,7 @@ async def list_tasks(
             parsed_status = TaskStatus(normalized_status)
         except ValueError:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid status '{status_filter}'. Allowed values: {[s.value for s in TaskStatus]}",
             )
 
@@ -115,7 +115,7 @@ async def list_tasks(
             parsed_priority = TaskPriority(normalized_priority)
         except ValueError:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Invalid priority '{priority_filter}'. Allowed values: {[p.value for p in TaskPriority]}",
             )
 

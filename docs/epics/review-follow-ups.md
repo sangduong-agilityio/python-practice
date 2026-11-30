@@ -45,6 +45,6 @@ down what the first three epics taught about the workflow, so the next epic star
 
 - [x] `fix/review-follow-ups/comment-access`: items 1 and 2
 - [x] `fix/review-follow-ups/list-error-order`: item 3
-- [ ] `chore/review-follow-ups/422-constant`: item 4
+- [x] `chore/review-follow-ups/422-constant`: item 4
 - [ ] `fix/review-follow-ups/search-length`: item 5
 - [ ] `docs/review-follow-ups/retro`: item 6 and the test report
