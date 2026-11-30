@@ -71,8 +71,10 @@ async def list_tasks(
     ),
     q: str | None = Query(
         default=None,
-        max_length=100,
-        description="Text to find in the title or description (case-insensitive).",
+        description=(
+            "Text to find in the title or description (case-insensitive), "
+            "at most 100 characters after trimming."
+        ),
     ),
 ) -> list[TaskOut]:
     """
@@ -90,6 +92,13 @@ async def list_tasks(
     service = TaskService(db)
     # Who may see the project is checked before the filters: 404, then 403, then 422.
     await service.ensure_can_list(project_id, current_user)
+
+    search = (q or "").strip() or None
+    if search and len(search) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="q must be at most 100 characters (spaces around it are not counted)",
+        )
 
     if due_after and due_before and due_after > due_before:
         raise HTTPException(
@@ -129,7 +138,7 @@ async def list_tasks(
         overdue=overdue,
         due_after=due_after,
         due_before=due_before,
-        q=(q or "").strip() or None,
+        q=search,
     )
 
 
