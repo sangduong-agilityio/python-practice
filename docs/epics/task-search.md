@@ -28,8 +28,12 @@ through the whole list: `GET /projects/{id}/tasks` gains a `q` search parameter.
 - **Trimmed:** surrounding spaces are removed; a `q` that is empty after trimming is ignored,
   like leaving the parameter out (a cleared search box should show the whole list).
 - **Length:** at most 100 characters, longer is 422 like the other list filters.
-- **Case-insensitive:** SQL `ILIKE` (SQLAlchemy `ilike`). PostgreSQL folds Vietnamese and other
-  non-ASCII letters too; SQLite, used by the tests, only folds ASCII, so tests use ASCII words.
+- **Case-insensitive:** SQLAlchemy `icontains`, which renders `lower(column) LIKE lower(:q)`.
+  PostgreSQL's `lower()` folds Vietnamese and other non-ASCII letters too; SQLite, used by the
+  tests, only folds ASCII, so tests use ASCII words. (Corrected in epic E4: this line first
+  said `ILIKE`.)
+- **Length counted after trimming** (epic E4): the 100-character limit applies to `q` without
+  its surrounding spaces.
 - **No index:** substring search cannot use a B-tree index; acceptable at this project's size.
   A trigram index can come with a later epic if lists get large.
 - **Order unchanged:** results keep the list's `created_at` newest-first order.
