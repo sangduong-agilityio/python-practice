@@ -5,6 +5,8 @@ Edit (author only) and delete (author or project owner, soft delete) of task
 comments (epic E1, sub-PR feat/task-comments/edit-delete).
 """
 
+from datetime import UTC, datetime
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -160,3 +162,58 @@ async def test_edit_and_delete_require_login(client: AsyncClient, setup) -> None
     url = f"/api/v1/comments/{setup['owner_comment']['id']}"
     assert (await client.patch(url, json={"content": "hi"})).status_code == 401
     assert (await client.delete(url)).status_code == 401
+
+
+# ---------------------------------------------------------------- follow-ups (epic E4)
+
+
+async def test_author_who_lost_access_cannot_edit_or_delete(
+    client: AsyncClient, setup
+) -> None:
+    """The assignee wrote a comment, then was unassigned: no more write access."""
+    unassign = await client.patch(
+        f"/api/v1/tasks/{setup['task']['id']}/assign",
+        json={"assignee_id": None},
+        headers=setup["owner"],
+    )
+    assert unassign.status_code == 200
+    url = f"/api/v1/comments/{setup['assignee_comment']['id']}"
+
+    edit = await client.patch(
+        url, json={"content": "still mine?"}, headers=setup["assignee"]
+    )
+    assert edit.status_code == 403
+    delete = await client.delete(url, headers=setup["assignee"])
+    assert delete.status_code == 403
+    # The project owner can still remove it.
+    assert (await client.delete(url, headers=setup["owner"])).status_code == 204
+
+
+async def test_edit_moves_updated_at(
+    client: AsyncClient, setup, db_session: AsyncSession
+) -> None:
+    comment = setup["owner_comment"]
+    row = await db_session.get(TaskComment, comment["id"])
+    row.updated_at = datetime(2020, 1, 1, tzinfo=UTC)  # make "before" unmistakable
+    await db_session.flush()
+
+    r = await client.patch(
+        f"/api/v1/comments/{comment['id']}",
+        json={"content": "edited"},
+        headers=setup["owner"],
+    )
+    assert r.status_code == 200
+    assert datetime.fromisoformat(r.json()["updated_at"]).year > 2020
+
+
+async def test_deleting_a_task_deletes_its_comments(
+    client: AsyncClient, setup, db_session: AsyncSession
+) -> None:
+    ids = [setup["owner_comment"]["id"], setup["assignee_comment"]["id"]]
+    r = await client.delete(
+        f"/api/v1/tasks/{setup['task']['id']}", headers=setup["owner"]
+    )
+    assert r.status_code == 204
+    db_session.expire_all()
+    for comment_id in ids:
+        assert await db_session.get(TaskComment, comment_id) is None
