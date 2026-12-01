@@ -30,8 +30,11 @@ The task list shows which tasks are being discussed: every task in an API respon
   never accepted in request bodies.
 - **Soft-deleted comments don't count,** matching what `GET /tasks/{id}/comments` returns in
   `total`.
-- **Fresh after writes:** endpoints that change a task reload it before responding, so the
-  count in the response is the current one.
+- **Correct after writes:** the count is loaded with the task and kept across flushes
+  (`expire_on_flush=False`). Changing a task (title, status, assignee, tags) never changes
+  its comments, so the loaded value stays right, and re-reading an expired value in async
+  code would fail with `MissingGreenlet`. (Corrected after the whole-epic review: this line
+  first said endpoints reload the task.)
 
 ## Sub-PRs
 
