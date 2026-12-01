@@ -9,10 +9,11 @@ queries must always filter on `is_deleted = False`.
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, false, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, false, func, select
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.db.session import Base
+from app.models.task import Task
 
 
 class TaskComment(Base):
@@ -66,3 +67,23 @@ class TaskComment(Base):
 
     def __repr__(self) -> str:
         return f"<TaskComment id={self.id} task_id={self.task_id} author_id={self.author_id}>"
+
+
+# ---------------------------------------------------------------------------
+# Task.comment_count (epic E5)
+# ---------------------------------------------------------------------------
+# A correlated subquery mapped on Task, so every SELECT of tasks also returns
+# how many visible comments each one has, in the same query (no N+1).
+# Defined here, after both models exist, to avoid a circular import.
+#
+# expire_on_flush=False: by default SQLAlchemy expires SQL-expression properties
+# when a changed Task is flushed, and reading them again would be lazy IO, which
+# fails in async code (MissingGreenlet) - for example after attaching a tag.
+# Changing a task never changes its comments, so the loaded count stays correct.
+Task.comment_count = column_property(
+    select(func.count(TaskComment.id))
+    .where(TaskComment.task_id == Task.id, TaskComment.is_deleted.is_(False))
+    .correlate_except(TaskComment)
+    .scalar_subquery(),
+    expire_on_flush=False,
+)

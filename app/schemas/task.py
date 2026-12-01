@@ -76,6 +76,7 @@ class TaskOut(TaskBase):
     project_id: int
     assignee_id: int | None
     tags: list[TagOut] = []
+    comment_count: int = 0  # visible (not deleted) comments; read-only
     created_at: datetime
     updated_at: datetime
 
