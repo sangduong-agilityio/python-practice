@@ -35,7 +35,7 @@ The task list shows which tasks are being discussed: every task in an API respon
 
 ## Sub-PRs
 
-- [ ] `feat/task-comment-count/model`: `Task.comment_count` column property and `TaskOut` field,
+- [x] `feat/task-comment-count/model`: `Task.comment_count` column property and `TaskOut` field,
   repository tests (zero, counts visible only, per task, one query for a list)
 - [ ] `test/task-comment-count/api`: API tests across the endpoints that return tasks, edge
   values (no comments, all deleted, many comments), and the test report
